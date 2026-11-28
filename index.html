@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Page Replacement Simulator</title>
+<style>
+:root{--bg:#f6f7f4;--surface:#fff;--ink:#1d2421;--mute:#66706b;--line:#d9ded8;--accent:#1f6f5c;--hit:#2e9d5b;--hitbg:#e2f4e8;--fault:#d6453d;--faultbg:#fbe5e3;--new:#fff3c9;--code:#14201c;--codeink:#d8f0e6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101613;--surface:#18211d;--ink:#e6efe9;--mute:#93a39a;--line:#2b3832;--accent:#4cc9a3;--hit:#4cc47c;--hitbg:#173424;--fault:#f0706a;--faultbg:#3a1f1d;--new:#403715;--code:#0b100e;--codeink:#cfeadf;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101613;--surface:#18211d;--ink:#e6efe9;--mute:#93a39a;--line:#2b3832;--accent:#4cc9a3;--hit:#4cc47c;--hitbg:#173424;--fault:#f0706a;--faultbg:#3a1f1d;--new:#403715;--code:#0b100e;--codeink:#cfeadf;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 48px}
+h1{font:700 26px/1.2 Georgia,"Times New Roman",serif;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+input[type=text],input[type=number]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}
+input[type=text]{width:290px;max-width:100%}input[type=number]{width:70px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:8px 13px}
+button:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{padding:8px 18px;font-weight:600}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.desc{color:var(--mute);margin:0 0 10px}
+.stage{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.mem{min-width:150px}
+.mem h3,.grid-h{font-size:13px;color:var(--mute);margin:0 0 8px;font-weight:600}
+.slot{width:110px;height:48px;border:2px dashed var(--line);border-radius:8px;margin-bottom:8px;display:flex;align-items:center;justify-content:center;font:700 20px Georgia,serif;position:relative}
+.slot.full{border-style:solid;border-color:var(--accent)}
+.slot.pop{animation:pop .55s ease}
+.slot.pop.hit{animation:flash .7s ease}
+@keyframes pop{0%{transform:translateY(-26px) scale(.6);opacity:0;background:var(--new)}60%{transform:translateY(2px) scale(1.08);background:var(--new)}100%{transform:none;opacity:1}}
+@keyframes flash{0%,100%{background:transparent}30%{background:var(--hitbg);transform:scale(1.07)}}
+.ev{position:absolute;right:-70px;top:12px;font-size:12px;color:var(--fault);animation:out 1.2s ease forwards;white-space:nowrap}
+@keyframes out{0%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(18px)}}
+.right{flex:1;min-width:260px}
+.status{border-left:4px solid var(--line);padding:8px 12px;border-radius:4px;background:var(--bg);margin-bottom:12px;min-height:44px}
+.status.hit{border-color:var(--hit)}.status.fault{border-color:var(--fault)}
+.stats{display:flex;gap:18px;font-size:14px;margin-bottom:12px}
+.stats b{font-size:20px;font-family:Georgia,serif}
+.gridwrap{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0}
+td,th{min-width:38px;height:38px;text-align:center;border-radius:6px;font-weight:600}
+th{background:var(--bg);color:var(--mute)}
+th.cur{background:var(--ink);color:var(--bg)}
+td.c{background:var(--bg);border:1px solid var(--line)}
+td.chg{background:var(--new);animation:pop .5s ease}
+td.mark.hit{color:var(--hit);background:var(--hitbg)}td.mark.fault{color:var(--fault);background:var(--faultbg)}
+td.mark{font-size:12px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+textarea{width:100%;min-height:330px;background:var(--code);color:var(--codeink);border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.55 ui-monospace,Consolas,monospace;tab-size:2;resize:vertical}
+.err{color:var(--fault);margin:8px 0 0;white-space:pre-wrap}
+.note{color:var(--mute);font-size:13px;margin:0 0 8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Page replacement simulator</h1>
+<p class="sub">Step through FIFO, LRU and OPT, watch the frames change, and edit each algorithm’s code to experiment.</p>
+
+<div class="card">
+  <div class="row">
+    <label>Reference string (comma or space separated)<input type="text" id="refs" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1"></label>
+    <label>Frames<input type="number" id="nf" min="1" max="8" value="3"></label>
+    <button class="pri" id="load">Load</button>
+  </div>
+</div>
+
+<div class="tabs" role="tablist" id="tabs"></div>
+<p class="desc" id="desc"></p>
+
+<div class="card">
+  <div class="stage">
+    <div class="mem"><h3>Physical memory</h3><div id="mem"></div></div>
+    <div class="right">
+      <div class="status" id="status">Press Next to begin.</div>
+      <div class="stats"><div>Faults<br><b id="sf">0</b></div><div>Hits<br><b id="sh">0</b></div><div>Hit ratio<br><b id="sr">–</b></div></div>
+      <div class="gridwrap" id="gw"></div>
+    </div>
+  </div>
+  <div class="ctrl">
+    <button id="prev">Back</button><button class="pri" id="next">Next</button>
+    <button id="play">Play</button><button id="reset">Reset</button>
+    <label style="flex-direction:row;align-items:center;gap:8px">Speed <input type="range" id="speed" min="1" max="10" value="5"></label>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <strong id="codetitle">Code</strong>
+    <span><button id="toggle">View code</button></span>
+  </div>
+  <div id="codebox" hidden style="margin-top:10px">
+    <p class="note">Edit the function body. It receives <code>refs</code> (array of pages) and <code>n</code> (frame count) and must return an array of steps: <code>{frames, fault, victim, note}</code>.</p>
+    <textarea id="code" spellcheck="false"></textarea>
+    <div class="ctrl"><button class="pri" id="run">Run my code</button><button id="restore">Restore original</button></div>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+</div>
+</main>
+
+<script>
+const DEFAULTS = {
+FIFO: `// FIFO: evict the page that has been in memory the longest.
+const frames = [];
+let oldest = 0;            // index of the slot holding the oldest page
+const steps = [];
+for (let i = 0; i < refs.length; i++) {
+  const p = refs[i];
+  let fault = false, victim = null, note;
+  if (frames.includes(p)) {
+    note = 'Page ' + p + ' is already in memory: hit.';
+  } else {
+    fault = true;
+    if (frames.length < n) {
+      frames.push(p);
+      note = 'Page ' + p + ' not found, free frame available: fault.';
+    } else {
+      victim = frames[oldest];
+      frames[oldest] = p;
+      oldest = (oldest + 1) % n;
+      note = 'Page ' + p + ' not found: fault. Evict ' + victim + ' (arrived first).';
+    }
+  }
+  steps.push({ frames: [...frames], fault, victim, note });
+}
+return steps;`,
+LRU: `// LRU: evict the page that was used least recently.
+const frames = [];
+const lastUsed = {};       // page -> time of last use
+const steps = [];
+for (let i = 0; i < refs.length; i++) {
+  const p = refs[i];
+  let fault = false, victim = null, note;
+  if (frames.includes(p)) {
+    note = 'Page ' + p + ' is in memory: hit. Mark it as just used.';
+  } else {
+    fault = true;
+    if (frames.length < n) {
+      frames.push(p);
+      note = 'Page ' + p + ' not found, free frame available: fault.';
+    } else {
+      let slot = 0;
+      for (let k = 1; k < n; k++) {
+        if (lastUsed[frames[k]] < lastUsed[frames[slot]]) slot = k;
+      }
+      victim = frames[slot];
+      frames[slot] = p;
+      note = 'Page ' + p + ' not found: fault. Evict ' + victim +
+             ' (last used at step ' + (lastUsed[victim] + 1) + ').';
+    }
+  }
+  lastUsed[p] = i;
+  steps.push({ frames: [...frames], fault, victim, note });
+}
+return steps;`,
+OPT: `// OPT: evict the page whose next use is farthest in the future.
+const frames = [];
+const steps = [];
+for (let i = 0; i < refs.length; i++) {
+  const p = refs[i];
+  let fault = false, victim = null, note;
+  if (frames.includes(p)) {
+    note = 'Page ' + p + ' is already in memory: hit.';
+  } else {
+    fault = true;
+    if (frames.length < n) {
+      frames.push(p);
+      note = 'Page ' + p + ' not found, free frame available: fault.';
+    } else {
+      let slot = 0, farthest = -1;
+      for (let k = 0; k < n; k++) {
+        let next = refs.indexOf(frames[k], i + 1);
+        if (next === -1) next = Infinity;   // never used again
+        if (next > farthest) { farthest = next; slot = k; }
+      }
+      victim = frames[slot];
+      frames[slot] = p;
+      note = 'Page ' + p + ' not found: fault. Evict ' + victim +
+        (farthest === Infinity ? ' (never used again).' : ' (next used at step ' + (farthest + 1) + ').');
+    }
+  }
+  steps.push({ frames: [...frames], fault, victim, note });
+}
+return steps;`
+};
+const DESC = {
+  FIFO: 'First-In-First-Out replaces the page that arrived earliest. Simple, but it can evict pages that are still heavily used.',
+  LRU: 'Least Recently Used replaces the page that has gone unused the longest, assuming recent use predicts near-future use.',
+  OPT: 'Optimal replaces the page that will not be needed for the longest time. It needs future knowledge, so it serves as the best-case benchmark.'
+};
+const $ = id => document.getElementById(id);
+let algo = 'FIFO', refs = [], n = 3, steps = [], cur = -1, timer = null;
+const codes = {...DEFAULTS};
+
+function build(code) {
+  return new Function('refs', 'n', code)(refs.slice(), n);
+}
+function compute(showErr) {
+  try {
+    const s = build(codes[algo]);
+    if (!Array.isArray(s) || s.length !== refs.length) throw new Error('Your code must return one step per reference (' + refs.length + ' expected).');
+    s.forEach((x, i) => { if (!x || !Array.isArray(x.frames)) throw new Error('Step ' + (i + 1) + ' needs a frames array.'); });
+    steps = s; $('err').textContent = ''; return true;
+  } catch (e) { $('err').textContent = 'Error: ' + e.message; if (showErr) $('codebox').hidden = false, $('toggle').textContent = 'Hide code'; return false; }
+}
+function load() {
+  const r = $('refs').value.split(/[\s,]+/).filter(Boolean).map(Number);
+  if (!r.length || r.some(isNaN)) { $('status').textContent = 'Enter page numbers separated by commas or spaces.'; return; }
+  refs = r; n = Math.max(1, Math.min(8, +$('nf').value || 3));
+  stop(); cur = -1;
+  if (compute(true)) render(false);
+}
+function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+function go(i) {
+  if (i < -1 || i >= refs.length) return;
+  const animate = i === cur + 1; cur = i; render(animate);
+}
+function render(animate) {
+  const st = cur >= 0 ? steps[cur] : null, pv = cur > 0 ? steps[cur - 1] : null;
+  const faults = steps.slice(0, cur + 1).filter(s => s.fault).length;
+  const hits = cur + 1 - faults;
+  $('sf').textContent = faults; $('sh').textContent = hits;
+  $('sr').textContent = cur >= 0 ? Math.round(hits / (cur + 1) * 100) + '%' : '–';
+  const stat = $('status');
+  stat.className = 'status' + (st ? (st.fault ? ' fault' : ' hit') : '');
+  stat.textContent = st ? 'Step ' + (cur + 1) + ' · request ' + refs[cur] + ': ' + (st.note || (st.fault ? 'Page fault.' : 'Hit.')) : 'Press Next to begin.';
+  // memory slots
+  let h = '';
+  for (let k = 0; k < n; k++) {
+    const v = st ? st.frames[k] : undefined, was = pv ? pv.frames[k] : undefined;
+    const changed = animate && st && v !== was && v !== undefined;
+    const hitSlot = animate && st && !st.fault && v === refs[cur];
+    h += '<div class="slot' + (v !== undefined ? ' full' : '') + (changed ? ' pop' : '') + (hitSlot ? ' pop hit' : '') + '">' + (v !== undefined ? v : '') +
+      (changed && st.victim != null && was === st.victim ? '<span class="ev">evicted ' + st.victim + '</span>' : '') + '</div>';
+  }
+  $('mem').innerHTML = h;
+  // history table
+  let t = '<table><tr>' + refs.map((r, j) => '<th class="' + (j === cur ? 'cur' : '') + '">' + r + '</th>').join('') + '</tr>';
+  for (let k = 0; k < n; k++) {
+    t += '<tr>' + refs.map((r, j) => {
+      if (j > cur) return '<td class="c"></td>';
+      const v = steps[j].frames[k], p = j > 0 ? steps[j - 1].frames[k] : undefined;
+      const chg = j === cur && animate && v !== p && v !== undefined;
+      return '<td class="c' + (chg ? ' chg' : '') + '">' + (v !== undefined ? v : '') + '</td>';
+    }).join('') + '</tr>';
+  }
+  t += '<tr>' + refs.map((r, j) => j > cur ? '<td></td>' : '<td class="mark ' + (steps[j].fault ? 'fault' : 'hit') + '">' + (steps[j].fault ? 'F' : 'H') + '</td>').join('') + '</tr></table>';
+  $('gw').innerHTML = t;
+  const w = $('gw'), col = w.querySelectorAll('th')[Math.max(cur, 0)];
+  if (col) w.scrollLeft = col.offsetLeft - w.clientWidth + 120;
+  $('prev').disabled = cur < 0; $('next').disabled = cur >= refs.length - 1;
+  if (cur >= refs.length - 1) stop();
+}
+function selectAlgo(a) {
+  codes[algo] = $('code').value; algo = a;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.a === a));
+  $('desc').textContent = DESC[a]; $('codetitle').textContent = a + ' code';
+  $('code').value = codes[a]; stop(); cur = -1;
+  if (refs.length && compute(true)) render(false);
+}
+$('tabs').innerHTML = Object.keys(DEFAULTS).map(a => '<button class="tab" role="tab" data-a="' + a + '">' + a + '</button>').join('');
+$('tabs').addEventListener('click', e => { const a = e.target.dataset.a; if (a) selectAlgo(a); });
+$('load').onclick = load;
+$('next').onclick = () => go(cur + 1);
+$('prev').onclick = () => { stop(); go(cur - 1); };
+$('reset').onclick = () => { stop(); cur = -1; render(false); };
+$('play').onclick = () => {
+  if (timer) return stop();
+  if (cur >= refs.length - 1) cur = -1;
+  $('play').textContent = 'Pause';
+  const tick = () => { go(cur + 1); };
+  const start = () => { clearInterval(timer); timer = setInterval(tick, 1300 - $('speed').value * 110); };
+  tick(); start(); $('speed').oninput = () => timer && start();
+};
+$('toggle').onclick = () => { const b = $('codebox'); b.hidden = !b.hidden; $('toggle').textContent = b.hidden ? 'View code' : 'Hide code'; };
+$('run').onclick = () => { codes[algo] = $('code').value; stop(); cur = -1; if (compute(false)) render(false); };
+$('restore').onclick = () => { $('code').value = codes[algo] = DEFAULTS[algo]; $('run').click(); };
+$('code').addEventListener('keydown', e => {
+  if (e.key === 'Tab') { e.preventDefault(); const t = e.target, s = t.selectionStart; t.setRangeText('  ', s, t.selectionEnd, 'end'); }
+});
+$('code').value = codes.FIFO; $('desc').textContent = DESC.FIFO; $('codetitle').textContent = 'FIFO code';
+document.querySelector('.tab').setAttribute('aria-selected', 'true');
+load();
+</script>
+</body>
+</html>
